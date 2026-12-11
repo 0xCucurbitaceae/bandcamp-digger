@@ -137,7 +137,13 @@ export function usePlayer({ cards, ordered, persistCard, refreshTrack, onToast }
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !current?.streamUrl) return;
-    if (isPlaying) audio.play().catch(() => setIsPlaying(false));
+    // Only an autoplay block stops the transport. A failed load (expired URL)
+    // keeps isPlaying on, so the refreshed streamUrl resumes playback —
+    // handleAudioError owns that path.
+    if (isPlaying)
+      audio.play().catch((err: DOMException) => {
+        if (err.name === "NotAllowedError") setIsPlaying(false);
+      });
     else audio.pause();
   }, [isPlaying, current?.streamUrl]);
 
@@ -255,6 +261,7 @@ export function usePlayer({ cards, ordered, persistCard, refreshTrack, onToast }
     const key = `${current.id}:${current.selectedTrackId}`;
     if (retriedTrackRef.current === key) {
       onToast("That stream link is dead — try Sync");
+      setIsPlaying(false);
       return;
     }
     retriedTrackRef.current = key;
