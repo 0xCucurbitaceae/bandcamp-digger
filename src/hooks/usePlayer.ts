@@ -118,6 +118,9 @@ export function usePlayer({ cards, ordered, persistCard, refreshTrack, onToast }
 
   // --- audio element wiring -------------------------------------------------
 
+  /** `cardId:trackId` whose expired stream URL is being refreshed — plays it once the new URL lands */
+  const resumeAfterRefreshRef = useRef<string | null>(null);
+
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -126,6 +129,8 @@ export function usePlayer({ cards, ordered, persistCard, refreshTrack, onToast }
       audio.src = streamUrl;
       setPos(0);
       setDur(0);
+      if (resumeAfterRefreshRef.current === `${current?.id}:${current?.selectedTrackId}`) setIsPlaying(true);
+      resumeAfterRefreshRef.current = null;
     }
     if (!streamUrl) {
       audio.removeAttribute("src");
@@ -258,11 +263,12 @@ export function usePlayer({ cards, ordered, persistCard, refreshTrack, onToast }
       return;
     }
     retriedTrackRef.current = key;
+    resumeAfterRefreshRef.current = key;
     onToast("Stream link expired — refreshing…");
     refreshTrack(current.id);
     // The refreshed streamUrl arrives via the store's change listener ->
-    // `current` updates -> the src-effect above picks up the new URL and
-    // resumes playback automatically.
+    // `current` updates -> the src-effect above loads the new URL and, via
+    // resumeAfterRefreshRef, starts playback.
   }, [current, refreshTrack, onToast]);
 
   const scrollToPlaying = useCallback(() => {
