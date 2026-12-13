@@ -116,6 +116,35 @@ export function usePlayer({ cards, ordered, persistCard, refreshTrack, onToast }
     step(1);
   }, [playbackMode, current, selectTrack, step]);
 
+  // Publish the loaded track to the browser's media session, not just the
+  // document title. Chromium can then export separate MPRIS artist, title and
+  // album fields for desktop media clients and scrobblers. This hook is shared
+  // by the grid and collection pages; no additional metadata lookup is needed.
+  // The native audio element remains responsible for playback state, position
+  // and duration. In particular, never derive those from a requested play state.
+  const hasMedia = Boolean(current?.streamUrl);
+  useEffect(() => {
+    if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+    if (!hasMedia || !current?.track) {
+      navigator.mediaSession.metadata = null;
+      return;
+    }
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: current.track,
+      artist: current.artist ?? "",
+      album: current.album ?? "",
+      artwork: current.artUrl ? [{ src: current.artUrl }] : [],
+    });
+  }, [hasMedia, current?.id, current?.selectedTrackId, current?.track, current?.artist, current?.album, current?.artUrl]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    const session = navigator.mediaSession;
+    return () => {
+      session.metadata = null;
+    };
+  }, []);
+
   // --- audio element wiring -------------------------------------------------
 
   useEffect(() => {
